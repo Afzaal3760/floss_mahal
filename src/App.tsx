@@ -465,8 +465,8 @@ export default function App() {
 
       {/* 11. Footer */}
       <footer className="bg-gradient-to-b from-blush to-petal pt-14 sm:pt-16">
-        <div className="mx-auto grid w-[min(1280px,calc(100%-32px))] gap-8 pb-10 sm:grid-cols-2 lg:grid-cols-[1.1fr_0.9fr_1.1fr_1.2fr] lg:gap-0">
-          <div className="lg:pr-8">
+        <div className="mx-auto grid w-[min(1280px,calc(100%-32px))] grid-cols-2 gap-x-4 gap-y-8 pb-10 sm:grid-cols-2 sm:gap-x-8 lg:grid-cols-[1.1fr_0.9fr_1.1fr_1.2fr] lg:gap-0">
+          <div className="col-span-2 lg:col-span-1 lg:pr-8">
             <div className="flex items-center gap-2">
               <img src="/images/fm-logo.png" alt="Fm" className="h-10 w-auto object-contain" />
               <span className="footer-brand-wordmark relative inline-block cursor-default text-xl font-black tracking-wide text-plum"><span>FLOSS MAHAL</span><span className="footer-candy-bubbles" aria-hidden="true"><i /><i /><i /><i /><i /></span></span>
@@ -481,27 +481,27 @@ export default function App() {
             </div>
           </div>
 
-          <nav className="border-pink-200/70 sm:border-l sm:pl-6 lg:px-8">
-            <h3 className="text-2xl font-black text-plum">Quick Links</h3>
+          <nav className="min-w-0 border-pink-200/70 sm:border-l sm:pl-6 lg:px-8">
+            <h3 className="text-xl whitespace-nowrap font-black text-plum sm:text-2xl">Quick Links</h3>
             <span className="mt-2 block h-1 w-16 rounded-full bg-magenta" />
-            <ul className="mt-4 space-y-2.5 text-[15px] text-plum/85">
+            <ul className="mt-4 space-y-2.5 text-xs text-plum/85 min-[380px]:text-[13px] sm:text-[15px]">
               {[[<FooterAnimatedIcon name="home" size={20} />, 'Home', 'home', 'quick-home'], [<FooterAnimatedIcon name="info" size={20} />, 'About Us', 'about', 'quick-about'], [<FooterAnimatedIcon name="layout-grid" size={20} />, 'Our Flavours', 'flavours', 'quick-flavours'], [<FooterAnimatedIcon name="calendar" size={20} />, 'Events & Parties', 'celebrations', 'quick-events'], [<FooterAnimatedIcon name="mail" size={20} />, 'Contact Us', 'order', 'quick-contact']].map(([icon, label, id, iconKey]) => (
-                <li key={String(label)}><button onClick={() => scrollTo(String(id))} {...footerIconEvents(String(iconKey))} className="footer-link group flex items-center gap-3 transition hover:text-magenta">{cloneElement(icon as ReactElement<{ ref?: (instance: FooterIconHandle | null) => void; className?: string }>, { ref: bindFooterIcon(String(iconKey)), className: 'footer-link-icon inline-flex text-magenta' })}{label}</button></li>
+                <li key={String(label)}><button onClick={() => scrollTo(String(id))} {...footerIconEvents(String(iconKey))} className="footer-link group flex items-center gap-2 text-left whitespace-nowrap transition hover:text-magenta">{cloneElement(icon as ReactElement<{ ref?: (instance: FooterIconHandle | null) => void; className?: string }>, { ref: bindFooterIcon(String(iconKey)), className: 'footer-link-icon inline-flex text-magenta' })}{label}</button></li>
               ))}
             </ul>
           </nav>
 
-          <nav className="border-pink-200/70 sm:border-l sm:pl-6 lg:px-8">
-            <h3 className="text-2xl font-black text-plum">Help &amp; Info</h3>
+          <nav className="min-w-0 border-pink-200/70 sm:border-l sm:pl-6 lg:px-8">
+            <h3 className="text-xl whitespace-nowrap font-black text-plum sm:text-2xl">Help &amp; Info</h3>
             <span className="mt-2 block h-1 w-16 rounded-full bg-magenta" />
-            <ul className="mt-4 space-y-2.5 text-[15px] text-plum/85">
+            <ul className="mt-4 space-y-2.5 text-xs text-plum/85 min-[380px]:text-[13px] sm:text-[15px]">
               {[[<FooterAnimatedIcon name="circle-help" size={20} />, 'FAQs', 'faq', 'help-faq'], [<TruckIcon size={20} />, 'Delivery Information', 'order', 'help-delivery'], [<FooterAnimatedIcon name="credit-card" size={20} />, 'Payment Methods', 'order', 'help-payment'], [<ShieldCheckIcon size={20} />, 'Terms & Conditions', 'order', 'help-terms'], [<FooterAnimatedIcon name="lock" size={20} />, 'Privacy Policy', 'order', 'help-privacy']].map(([icon, label, id, iconKey]) => (
-                <li key={String(label)}><button onClick={() => scrollTo(String(id))} {...footerIconEvents(String(iconKey))} className="footer-link group flex items-center gap-3 transition hover:text-magenta">{cloneElement(icon as ReactElement<{ ref?: (instance: FooterIconHandle | null) => void; className?: string }>, { ref: bindFooterIcon(String(iconKey)), className: 'footer-link-icon inline-flex text-magenta' })}{label}</button></li>
+                <li key={String(label)}><button onClick={() => scrollTo(String(id))} {...footerIconEvents(String(iconKey))} className="footer-link group flex items-center gap-2 text-left whitespace-nowrap transition hover:text-magenta">{cloneElement(icon as ReactElement<{ ref?: (instance: FooterIconHandle | null) => void; className?: string }>, { ref: bindFooterIcon(String(iconKey)), className: 'footer-link-icon inline-flex text-magenta' })}{label}</button></li>
               ))}
             </ul>
           </nav>
 
-          <div className="border-pink-200/70 sm:border-l sm:pl-6 lg:pl-8">
+          <div className="col-span-2 border-pink-200/70 sm:border-l sm:pl-6 lg:col-span-1 lg:pl-8">
             <h3 className="text-2xl font-black text-plum">Get in Touch</h3>
             <span className="mt-2 block h-1 w-16 rounded-full bg-magenta" />
             <div className="mt-4 space-y-3">
@@ -511,7 +511,7 @@ export default function App() {
             </div>
           </div>
         </div>
-        <p className="border-t border-pink-200/70 py-5 text-center text-sm text-plum/75">© 2026 Floss Mahal. All Rights Reserved.</p>
+        <p className="border-t border-pink-200/70 py-5 text-center text-sm text-plum/75">&copy; 2026 Floss Mahal. All Rights Reserved.</p>
         <CottonCandyWordmark />
       </footer>
       {/* Search overlay */}

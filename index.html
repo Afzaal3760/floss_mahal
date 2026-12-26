@@ -2,5 +2,58 @@
 <html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Floss Mahal — Premium Cotton Candy</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700;9..40,900&family=Playfair+Display:ital,wght@1,600;1,700;1,800&display=swap" rel="stylesheet">
-</head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700;9..40,900&family=Great+Vibes&family=Nunito:wght@900&family=Playfair+Display:ital,wght@1,600;1,700;1,800&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;min-height:100vh;background:#fff}
+  #fm-loader{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at center,#fff 0%,#ffeef5 100%);transition:opacity .8s ease,visibility .8s ease}
+  #fm-loader.hide{opacity:0;visibility:hidden}
+  #fm-loader *,#fm-loader *::before,#fm-loader *::after{border:0!important;outline:0!important;box-shadow:none!important}
+  #fm-svg{width:min(340px,85vw);overflow:visible}
+  #fm-svg text{font-family:'Great Vibes',cursive;font-size:140px;text-anchor:middle}
+  .outline{fill:none;stroke:#e3177a;stroke-width:1.2;stroke-dasharray:900;stroke-dashoffset:900;animation:draw 3s cubic-bezier(.45,.05,.55,.95) forwards;animation-play-state:paused}
+  @keyframes draw{to{stroke-dashoffset:0}}
+  #fm-loader.run .outline{animation-play-state:running}
+  .filled{fill:url(#pink)}
+  .bar{width:170px;height:2px;margin-top:8px;background:#f8d3e3;border-radius:2px;overflow:hidden}
+  .bar span{display:block;height:100%;width:100%;transform:scaleX(0);transform-origin:left;will-change:transform;background:linear-gradient(90deg,#f28ab9,#e3177a)}
+  .percent{min-width:5ch;text-align:center;margin-top:14px;font:300 13px/1 Georgia,serif;font-variant-numeric:tabular-nums;letter-spacing:4px;color:#b5578a}
+</style>
+</head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script>
+<div id="fm-loader" role="status" aria-label="Loading Floss Mahal">
+  <svg id="fm-svg" viewBox="0 0 300 180" aria-hidden="true">
+    <defs>
+      <linearGradient id="pink" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="300" y2="0"><stop offset="0" stop-color="#ff6fae"/><stop class="solid" offset="0" stop-color="#d81a74"/><stop class="fade" offset="0" stop-color="#d81a74" stop-opacity="0"/></linearGradient>
+    </defs>
+    <text class="outline" x="150" y="130">Fm</text>
+    <text class="filled" x="150" y="130">Fm</text>
+  </svg>
+  <div class="bar"><span id="fm-bar"></span></div>
+  <div class="percent" id="fm-percent">0%</div>
+</div>
+<script>
+  (function(){
+    var duration=3200,loader=document.getElementById('fm-loader'),solid=document.querySelector('#fm-svg .solid'),fade=document.querySelector('#fm-svg .fade'),bar=document.getElementById('fm-bar'),percent=document.getElementById('fm-percent'),loaded=document.readyState==='complete',shown=0,time=0,last=null;
+    window.addEventListener('load',function(){loaded=true;});
+    function step(now){
+      var dt=last===null?0:Math.min(now-last,50);
+      last=now;
+      time+=dt;
+      var t=Math.min(time/duration,1);
+      var target=(1-Math.cos(Math.PI*t))/2;
+      if(!loaded)target=Math.min(target,.95);
+      shown+=(target-shown)*(1-Math.exp(-dt/90));
+      if(target===1&&shown>.998)shown=1;
+      solid.setAttribute('offset',Math.max(shown*1.25-.25,0));
+      fade.setAttribute('offset',Math.min(shown*1.25,1));
+      bar.style.transform='scaleX('+shown+')';
+      percent.textContent=Math.round(shown*100)+'%';
+      if(shown<1)requestAnimationFrame(step);
+      else setTimeout(function(){loader.classList.add('hide');},500);
+    }
+    var font=document.fonts?document.fonts.load("140px 'Great Vibes'"):Promise.resolve();
+    var limit=new Promise(function(done){setTimeout(done,1500);});
+    function begin(){loader.classList.add('run');requestAnimationFrame(step);}
+    Promise.race([font,limit]).then(begin,begin);
+  })();
+</script>
+</body></html>

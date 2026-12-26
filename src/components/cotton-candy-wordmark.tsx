@@ -11,10 +11,13 @@ type CandyPuff = {
   rotation: number
   phase: number
   born: number
+  cell: string
   letter: number
 }
 
-const LETTER_RANGES = [0, 0.14, 0.23, 0.32, 0.41, 0.5, 0.54, 0.7, 0.79, 0.89, 0.95, 1]
+// Keep independent puff allowances across the full wordmark so the hover
+// effect stays even from the first letter through the final letter.
+const STROKE_REGION_COUNT = 10
 const COLORS = ['#FFD6E8', '#FFB3D4', '#FF8FC0', '#E8D4FF', '#FFFFFF']
 
 function createTuftSprites() {
@@ -23,6 +26,10 @@ function createTuftSprites() {
     canvas.width = 128
     canvas.height = 96
     const ctx = canvas.getContext('2d')!
+    const fiberCanvas = document.createElement('canvas')
+    fiberCanvas.width = canvas.width
+    fiberCanvas.height = canvas.height
+    const fiberCtx = fiberCanvas.getContext('2d')!
     let seed = 811 + spriteIndex * 947
     const random = () => {
       seed = (seed * 1664525 + 1013904223) >>> 0
@@ -81,14 +88,14 @@ function createTuftSprites() {
       const bend = (random() - .5) * 13
       const ex = sx + Math.cos(angle) * length
       const ey = sy + Math.sin(angle) * length * .72
-      ctx.beginPath()
-      ctx.moveTo(sx, sy)
-      ctx.quadraticCurveTo(sx + Math.cos(angle + bend) * length * .7, sy + Math.sin(angle + bend) * length * .7, ex, ey)
-      ctx.strokeStyle = COLORS[Math.floor(random() * COLORS.length)]
-      ctx.globalAlpha = 0.22 + random() * 0.55
-      ctx.lineWidth = 0.35 + random() * 0.65
-      ctx.lineCap = 'round'
-      ctx.stroke()
+      fiberCtx.beginPath()
+      fiberCtx.moveTo(sx, sy)
+      fiberCtx.quadraticCurveTo(sx + Math.cos(angle + bend) * length * .7, sy + Math.sin(angle + bend) * length * .7, ex, ey)
+      fiberCtx.strokeStyle = COLORS[Math.floor(random() * COLORS.length)]
+      fiberCtx.globalAlpha = 0.22 + random() * 0.55
+      fiberCtx.lineWidth = 0.35 + random() * 0.65
+      fiberCtx.lineCap = 'round'
+      fiberCtx.stroke()
     }
 
     for (let curl = 0; curl < 26; curl++) {
@@ -96,14 +103,14 @@ function createTuftSprites() {
       const y = 25 + random() * 43
       const length = 4 + random() * 8
       const side = random() > .5 ? 1 : -1
-      ctx.beginPath()
-      ctx.moveTo(x, y)
-      ctx.bezierCurveTo(x + side * length, y - length, x - side * length, y - length * .35, x + side * 1.5, y + 1)
-      ctx.strokeStyle = random() > .5 ? 'rgba(255,255,255,.7)' : 'rgba(232,212,255,.72)'
-      ctx.globalAlpha = 0.28 + random() * .45
-      ctx.lineWidth = .45 + random() * .5
-      ctx.lineCap = 'round'
-      ctx.stroke()
+      fiberCtx.beginPath()
+      fiberCtx.moveTo(x, y)
+      fiberCtx.bezierCurveTo(x + side * length, y - length, x - side * length, y - length * .35, x + side * 1.5, y + 1)
+      fiberCtx.strokeStyle = random() > .5 ? 'rgba(255,255,255,.7)' : 'rgba(232,212,255,.72)'
+      fiberCtx.globalAlpha = 0.28 + random() * .45
+      fiberCtx.lineWidth = .45 + random() * .5
+      fiberCtx.lineCap = 'round'
+      fiberCtx.stroke()
     }
 
     ctx.globalAlpha = 1
@@ -114,30 +121,33 @@ function createTuftSprites() {
     ctx.beginPath()
     ctx.ellipse(49, 38, 25, 17, -.35, 0, Math.PI * 2)
     ctx.fill()
-    return canvas
+    return { body: canvas, fibers: fiberCanvas }
   })
 }
 
 export function CottonCandyWordmark() {
   const wrapperRef = useRef<HTMLDivElement>(null)
-  const imageRef = useRef<HTMLImageElement>(null)
+  const wordmarkRef = useRef<HTMLSpanElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
     const wrapper = wrapperRef.current
-    const image = imageRef.current
+    const wordmark = wordmarkRef.current
     const canvas = canvasRef.current
     const ctx = canvas?.getContext('2d', { alpha: true, desynchronized: true })
-    if (!wrapper || !image || !canvas || !ctx) return
+    if (!wrapper || !wordmark || !canvas || !ctx) return
 
     const maskCanvas = document.createElement('canvas')
     const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true })
     if (!maskCtx) return
     const sprites = createTuftSprites()
-    const pointsByLetter: MaskPoint[][] = Array.from({ length: LETTER_RANGES.length - 1 }, () => [])
+    const pointsByLetter: MaskPoint[][] = Array.from({ length: STROKE_REGION_COUNT }, () => [])
     const puffs: CandyPuff[] = []
+    const MAX_PUFFS_PER_LETTER = 70
+    const CANVAS_PAD = 18
     const occupied = new Set<string>()
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let fontReady = false
     let width = 0
     let height = 0
     let ratio = 1
@@ -148,21 +158,38 @@ export function CottonCandyWordmark() {
     let destroyed = false
 
     const rebuildMask = () => {
-      if (!image.complete || !image.naturalWidth) return
-      const imageRect = image.getBoundingClientRect()
-      width = imageRect.width
-      height = imageRect.height
-      if (!width || !height) return
+      if (!fontReady) return
+      const outerWidth = wrapper.getBoundingClientRect().width
+      if (!outerWidth) return
+      const text = wordmark.textContent?.trim() || 'FLOSS MAHAL'
+      maskCtx.font = '900 100px "Nunito", sans-serif'
+      const measuredTextWidth = maskCtx.measureText(text).width
+      const targetTextWidth = outerWidth * .9 * 1.12
+      const safeTextWidth = Math.min(targetTextWidth, outerWidth + CANVAS_PAD * 2 - 4)
+      const fontSize = Math.min(166, Math.max(18, safeTextWidth * 100 / measuredTextWidth))
+      wordmark.style.fontSize = `${fontSize}px`
+
+      const wrapperRect = wrapper.getBoundingClientRect()
+      width = wrapperRect.width + CANVAS_PAD * 2
+      height = wrapperRect.height + CANVAS_PAD * 2
+      if (!wrapperRect.width || !wrapperRect.height) return
       ratio = Math.min(window.devicePixelRatio || 1, 2)
       canvas.width = Math.round(width * ratio)
       canvas.height = Math.round(height * ratio)
       canvas.style.width = `${width}px`
       canvas.style.height = `${height}px`
+      canvas.style.left = `${-CANVAS_PAD}px`
+      canvas.style.top = `${-CANVAS_PAD}px`
       maskCanvas.width = canvas.width
       maskCanvas.height = canvas.height
       maskCtx.setTransform(ratio, 0, 0, ratio, 0, 0)
       maskCtx.clearRect(0, 0, width, height)
-      maskCtx.drawImage(image, 0, 0, width, height)
+      const fontStyle = getComputedStyle(wordmark)
+      maskCtx.font = `${fontStyle.fontWeight} ${fontStyle.fontSize} ${fontStyle.fontFamily}`
+      maskCtx.textAlign = 'center'
+      maskCtx.textBaseline = 'middle'
+      maskCtx.fillStyle = '#000'
+      maskCtx.fillText(text, width / 2, height / 2, width)
       const pixels = maskCtx.getImageData(0, 0, maskCanvas.width, maskCanvas.height)
       let maxAlpha = 1
       for (let i = 3; i < pixels.data.length; i += 4) maxAlpha = Math.max(maxAlpha, pixels.data[i])
@@ -173,15 +200,27 @@ export function CottonCandyWordmark() {
       maskCtx.putImageData(pixels, 0, 0)
 
       for (const points of pointsByLetter) points.length = 0
-      const sampleStep = Math.max(4, Math.round(5 * ratio))
+      // Keep samples dense enough to cover bold strokes without flooding the counters.
+      const sampleStep = Math.max(3, Math.round(4 * ratio))
+      const centerInset = Math.max(1, Math.round(Math.min(3, fontSize * .035) * ratio))
+      const insetOffsets = [
+        [-centerInset, 0], [centerInset, 0], [0, -centerInset], [0, centerInset],
+        [-centerInset, -centerInset], [centerInset, -centerInset],
+        [-centerInset, centerInset], [centerInset, centerInset],
+      ]
       for (let py = 0; py < maskCanvas.height; py += sampleStep) {
         for (let px = 0; px < maskCanvas.width; px += sampleStep) {
           if (pixels.data[(py * maskCanvas.width + px) * 4 + 3] < 85) continue
+          if (insetOffsets.some(([dx, dy]) => {
+            const sx = px + dx
+            const sy = py + dy
+            return sx < 0 || sy < 0 || sx >= maskCanvas.width || sy >= maskCanvas.height || pixels.data[(sy * maskCanvas.width + sx) * 4 + 3] < 85
+          })) continue
           const x = px / ratio
           const y = py / ratio
           const normalizedX = x / width
-          const letter = Math.min(pointsByLetter.length - 1, LETTER_RANGES.findIndex((edge, index) => index < LETTER_RANGES.length - 1 && normalizedX >= edge && normalizedX < LETTER_RANGES[index + 1]))
-          if (letter >= 0) pointsByLetter[letter].push({ x, y, letter })
+          const letter = Math.min(pointsByLetter.length - 1, Math.floor(normalizedX * STROKE_REGION_COUNT))
+          pointsByLetter[letter].push({ x, y, letter })
         }
       }
       puffs.length = 0
@@ -200,7 +239,9 @@ export function CottonCandyWordmark() {
       ctx.clearRect(0, 0, width, height)
       const melting = !pointerInside && meltStarted > 0
       const melt = melting ? Math.max(0, 1 - (now - meltStarted) / 1500) : 1
-      for (const puff of puffs) {
+      const tuftDraws: Array<{ puff: CandyPuff; x: number; y: number; rotation: number; drawWidth: number; drawHeight: number; alpha: number; puffScale: number }> = []
+      for (let index = 0; index < puffs.length; index++) {
+        const puff = puffs[index]
         const progress = reducedMotion ? 1 : Math.min(1, (now - puff.born) / 420)
         const eased = 1 - Math.pow(1 - progress, 3)
         const swirl = reducedMotion ? 0 : Math.sin(progress * Math.PI * 2 + puff.phase) * (1 - eased) * 7
@@ -209,18 +250,34 @@ export function CottonCandyWordmark() {
         const breath = reducedMotion ? 1 : 1 + Math.sin(now / 770 + puff.phase) * .035
         const dissolve = melting ? .65 + melt * .35 : 1
         const puffScale = puff.scale * (.18 + eased * .82) * breath * dissolve
+        const alpha = eased * melt
+        const rotation = puff.rotation + (reducedMotion ? 0 : Math.sin(now / 1100 + puff.phase) * .025)
         ctx.save()
         ctx.translate(x, y)
-        ctx.rotate(puff.rotation + (reducedMotion ? 0 : Math.sin(now / 1100 + puff.phase) * .025))
-        ctx.globalAlpha = eased * melt
+        ctx.rotate(rotation)
+        ctx.globalAlpha = alpha
         const sprite = sprites[puff.sprite]
-        const drawWidth = 29 * puffScale
-        const drawHeight = drawWidth * (sprite.height / sprite.width)
-        ctx.drawImage(sprite, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight)
+        const drawWidth = 36 * puffScale
+        const drawHeight = drawWidth * (sprite.body.height / sprite.body.width)
+        ctx.drawImage(sprite.body, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight)
+        ctx.restore()
+        tuftDraws.push({ puff, x, y, rotation, drawWidth, drawHeight, alpha, puffScale })
+      }
+      ctx.globalCompositeOperation = 'destination-in'
+      ctx.globalAlpha = 1
+      ctx.drawImage(maskCanvas, 0, 0, maskCanvas.width, maskCanvas.height, 0, 0, width, height)
+      ctx.globalCompositeOperation = 'source-over'
+      for (const tuft of tuftDraws) {
+        const { puff, x, y, rotation, drawWidth, drawHeight, alpha, puffScale } = tuft
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.rotate(rotation)
+        ctx.globalAlpha = alpha
+        ctx.drawImage(sprites[puff.sprite].fibers, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight)
         if (!reducedMotion && puffScale > .72) {
           const sparkle = (Math.sin(now / 210 + puff.phase * 4) + 1) * .5
           if (sparkle > .9) {
-            ctx.globalAlpha = (sparkle - .9) * 9 * melt
+            ctx.globalAlpha = (sparkle - .9) * 9 * alpha
             ctx.strokeStyle = '#fff'
             ctx.lineWidth = 1
             ctx.beginPath()
@@ -233,25 +290,22 @@ export function CottonCandyWordmark() {
         }
         ctx.restore()
       }
-      ctx.globalCompositeOperation = 'destination-in'
-      ctx.drawImage(maskCanvas, 0, 0, maskCanvas.width, maskCanvas.height, 0, 0, width, height)
-      ctx.globalCompositeOperation = 'source-over'
-
       if (melting && melt <= 0) {
         puffs.length = 0
         occupied.clear()
         meltStarted = 0
         ctx.clearRect(0, 0, width, height)
       }
-      if (visible && puffs.length && (pointerInside || meltStarted > 0)) raf = requestAnimationFrame(drawFrame)
+      const stillForming = !reducedMotion && puffs.some(puff => now - puff.born < 420)
+      if (visible && puffs.length && (stillForming || melting)) raf = requestAnimationFrame(drawFrame)
     }
 
     const handlePointerMove = (event: PointerEvent) => {
       if (!width || !height) return
-      const rect = image.getBoundingClientRect()
-      const x = event.clientX - rect.left
-      const y = event.clientY - rect.top
-      if (x < 0 || x > width || y < 0 || y > height) return
+      const rect = wrapper.getBoundingClientRect()
+      const x = event.clientX - rect.left + CANVAS_PAD
+      const y = event.clientY - rect.top + CANVAS_PAD
+      if (x < CANVAS_PAD || x > width - CANVAS_PAD || y < CANVAS_PAD || y > height - CANVAS_PAD) return
       pointerInside = true
       meltStarted = 0
       const radius = Math.min(90, Math.max(60, width * .065))
@@ -259,7 +313,9 @@ export function CottonCandyWordmark() {
       const maxX = Math.min(width, x + radius) / width
       const candidates: MaskPoint[] = []
       for (let letter = 0; letter < pointsByLetter.length; letter++) {
-        if (LETTER_RANGES[letter + 1] < minX || LETTER_RANGES[letter] > maxX) continue
+        const regionStart = letter / STROKE_REGION_COUNT
+        const regionEnd = (letter + 1) / STROKE_REGION_COUNT
+        if (regionEnd < minX || regionStart > maxX) continue
         for (const point of pointsByLetter[letter]) {
           const dx = point.x - x
           const dy = point.y - y
@@ -268,26 +324,31 @@ export function CottonCandyWordmark() {
           if (!occupied.has(cell)) candidates.push(point)
         }
       }
-      for (let count = 0; count < 6 && candidates.length && puffs.length < 220; count++) {
+      // Each letter owns its own budget so a long sweep cannot spend the whole
+      // particle allowance on the first few letters.
+      const letterCounts = new Array(pointsByLetter.length).fill(0)
+      for (const puff of puffs) letterCounts[puff.letter]++
+      for (let count = 0; count < 12 && candidates.length; count++) {
         const choice = Math.floor(Math.random() * candidates.length)
         const point = candidates.splice(choice, 1)[0]
         const cell = `${point.letter}:${Math.round(point.x / 15)}:${Math.round(point.y / 13)}`
-        if (occupied.has(cell)) continue
+        if (occupied.has(cell) || letterCounts[point.letter] >= MAX_PUFFS_PER_LETTER) continue
         occupied.add(cell)
+        letterCounts[point.letter]++
         puffs.push({
           x: point.x,
           y: point.y,
           fromX: x,
           fromY: y,
           sprite: Math.floor(Math.random() * sprites.length),
-          scale: .82 + Math.random() * .48,
+          scale: .92 + Math.random() * .22,
           rotation: (Math.random() - .5) * .55,
           phase: Math.random() * Math.PI * 2,
           born: performance.now(),
+          cell,
           letter: point.letter,
         })
       }
-      if (puffs.length > 220) puffs.splice(0, puffs.length - 220)
       startFrame()
     }
 
@@ -312,8 +373,9 @@ export function CottonCandyWordmark() {
     }
 
     const prepare = async () => {
-      await document.fonts.ready
-      if (!image.complete) await new Promise<void>(resolve => image.addEventListener('load', () => resolve(), { once: true }))
+      await document.fonts.load('900 100px "Nunito"').catch(() => [])
+      if (destroyed) return
+      fontReady = true
       rebuildMask()
     }
     void prepare()
@@ -352,8 +414,8 @@ export function CottonCandyWordmark() {
   }, [])
 
   return (
-    <div ref={wrapperRef} className="footer-cotton-wordmark relative mx-auto w-[min(1280px,calc(100%-32px))] pb-4" aria-label="Floss Mahal">
-      <img ref={imageRef} src="/images/footer-floss-mahal.png" alt="Floss Mahal" className="block h-auto w-full" loading="lazy" draggable={false} />
+    <div ref={wrapperRef} className="footer-cotton-wordmark relative mx-auto flex w-[min(1280px,calc(100%-32px))] items-center justify-center px-3 py-5">
+      <span ref={wordmarkRef} className="block w-full whitespace-nowrap text-center font-black leading-none" style={{ color: '#F7DCE9', fontFamily: 'Nunito, sans-serif', fontSize: 'clamp(18px, 10.5vw, 166px)', fontWeight: 900 }}>FLOSS MAHAL</span>
       <canvas ref={canvasRef} className="footer-cotton-canvas" aria-hidden="true" />
     </div>
   )
